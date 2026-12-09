@@ -1,5 +1,5 @@
 import type { DatabaseSyncLike } from "../db/types.js";
-import type { NeoxaClient } from "./client.js";
+import type { ExchangeClient as NeoxaClient } from "./client.js";
 import {
   RELIABLE_BARS,
   bookVwap,

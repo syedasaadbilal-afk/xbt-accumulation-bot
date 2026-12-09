@@ -42,6 +42,7 @@ export function XbtTab() {
   const [budget, setBudget] = useState("0");
   const [chunk, setChunk] = useState("0.25");
   const [postOnly, setPostOnly] = useState(true);
+  const [pair, setPair] = useState("BTCB2_BTC");
   const [tiers, setTiers] = useState<Array<{ price: string; pct: string }>>([]);
   const [floatWarn, setFloatWarn] = useState("0.02");
   const [alertTopic, setAlertTopic] = useState("");
@@ -71,6 +72,7 @@ export function XbtTab() {
       setChunkUnit(s.config.chunkUnit ?? "XBT");
       setChunkBtc(String(s.config.chunkBtc ?? 0.002));
       setPostOnly(s.config.postOnly);
+      setPair(s.config.pair);
       setTiers(s.config.tiers.map((t) => ({ price: String(t.price), pct: String(t.pct) })));
       setFloatWarn(String(s.config.floatWarnBtc));
       setAlertTopic(s.config.alertTopic ?? "");
@@ -130,6 +132,7 @@ export function XbtTab() {
       chunkUnit,
       chunkBtc: Number(chunkBtc),
       postOnly,
+      pair,
       tiers: parsedTiers,
       strategy,
       floatWarnBtc: Number(floatWarn),
@@ -260,9 +263,22 @@ export function XbtTab() {
                   : `fixed XBT per order${t && Number(chunk) > 0 ? ` (about ${(Number(chunk) * t.bestAsk).toFixed(6)} BTC at the current ask)` : ""}`}
               </span>
             </div>
+            <div className="flex items-center gap-2">
+              <span className="w-44">Exchange / pair</span>
+              <select className={`${inputCls} w-64`} value={pair} onChange={(e) => setPair(e.target.value)}>
+                <option value="XBT/BTC">NonKYC: XBT/BTC (use the NonKYC API key below)</option>
+                <option value="BTCB2_BTC">Neoxa: BTCB2_BTC (closing)</option>
+              </select>
+            </div>
+            {pair.includes("/") && (
+              <div className="text-xs text-amber-400">
+                NonKYC books are thin (about $100 of asks within 5%). Keep the chunk small, use DRY_RUN first, and watch the first live order.
+                Stop the bot and cancel any open order before switching exchanges.
+              </div>
+            )}
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={postOnly} onChange={(e) => setPostOnly(e.target.checked)} />
-              Maker-only orders (post-only, lower fee)
+              Maker-only orders (post-only: the bid rests below the best ask)
             </label>
             <div className="flex items-center gap-2">
               <span className="w-44">Strategy</span>

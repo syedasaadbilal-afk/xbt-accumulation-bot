@@ -1,4 +1,4 @@
-import type { NeoxaClient } from "./client.js";
+import type { ExchangeClient as NeoxaClient } from "./client.js";
 import type { NeoxaConfig, NeoxaStore } from "./store.js";
 import {
   DEFAULT_DCA,

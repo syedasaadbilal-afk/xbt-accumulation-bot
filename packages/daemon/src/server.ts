@@ -59,6 +59,7 @@ export async function createServer(opts: CreateServerOptions) {
           chunkUnit?: string;
           chunkBtc?: number;
           postOnly?: boolean;
+          pair?: string;
           tiers?: Array<{ price?: number; pct?: number }>;
           strategy?: string;
           floatWarnBtc?: number;
@@ -152,6 +153,15 @@ export async function createServer(opts: CreateServerOptions) {
       reply.code(400);
       return { error: "alert topic must be 8-64 characters: letters, digits, - or _" };
     }
+    const pair = b.pair === undefined ? current.pair : b.pair;
+    if (pair !== "BTCB2_BTC" && pair !== "XBT/BTC") {
+      reply.code(400);
+      return { error: 'pair must be "XBT/BTC" (NonKYC) or "BTCB2_BTC" (Neoxa, closing)' };
+    }
+    if (pair !== current.pair && neoxa.store.getState().openOrderId) {
+      reply.code(400);
+      return { error: "an order is still open on the current exchange: cancel it before switching the pair" };
+    }
     neoxa.store.setConfig({
       strategy,
       dca,
@@ -159,7 +169,7 @@ export async function createServer(opts: CreateServerOptions) {
       alertTopic,
       enabled: b.enabled,
       mode: b.mode,
-      pair: current.pair,
+      pair,
       budgetBtc: b.budgetBtc,
       chunkXbt: b.chunkXbt,
       chunkUnit,

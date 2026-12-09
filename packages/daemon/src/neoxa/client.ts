@@ -55,7 +55,20 @@ export interface NeoxaClientConfig {
   minIntervalMs?: number;
 }
 
-export class NeoxaClient {
+/** What the bot needs from an exchange; NeoxaClient and NonkycClient both provide it. */
+export interface ExchangeClient {
+  getPairInfo(pair: string): Promise<NeoxaPairInfo>;
+  getOrderBook(pair: string, depth?: number): Promise<NeoxaOrderBook>;
+  getTicker(pair: string): Promise<{ lastPrice: number; bestBid: number; bestAsk: number; volume24h: number; quoteVolume24h: number }>;
+  getCandles(pair: string, interval: string, limit: number): Promise<Array<{ time: number; open: number; high: number; low: number; close: number; volume: number }>>;
+  getBalances(): Promise<Record<string, NeoxaBalance>>;
+  getActiveOrders(pair: string): Promise<NeoxaOrder[]>;
+  getOrderHistory(limit?: number): Promise<NeoxaOrder[]>;
+  placeOrder(o: { pair: string; side: "buy" | "sell"; quantity: number; price: number; postOnly: boolean }): Promise<NeoxaOrder>;
+  cancelOrder(orderId: string): Promise<void>;
+}
+
+export class NeoxaClient implements ExchangeClient {
   private lastAt = 0;
   private readonly base: string;
   private readonly f: typeof fetch;

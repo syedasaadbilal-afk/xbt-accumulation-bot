@@ -1,6 +1,7 @@
 import type { DatabaseSyncLike } from "../db/types.js";
 import { hasNeoxaSecrets, readNeoxaSecrets } from "../secrets.js";
-import { NeoxaClient, type NeoxaBalance } from "./client.js";
+import { NeoxaClient, type ExchangeClient, type NeoxaBalance } from "./client.js";
+import { NonkycClient } from "./nonkycClient.js";
 import { evaluateAlerts, sendNtfy } from "./alerts.js";
 import { runNeoxaTick, type NeoxaTickResult } from "./bot.js";
 import { NeoxaStore } from "./store.js";
@@ -26,8 +27,17 @@ export class NeoxaService {
     this.larsson = new LarssonStore(db);
   }
 
-  private client(): NeoxaClient {
+  /** A pair written "XBT/BTC" trades on NonKYC; the old "BTCB2_BTC" form trades on Neoxa (which is closing). The same API key fields hold whichever exchange's key. */
+  private client(): ExchangeClient {
     const s = readNeoxaSecrets(this.dbPath);
+    if (this.store.getConfig().pair.includes("/")) {
+      return new NonkycClient({
+        ...(process.env.NONKYC_BASE_URL ? { baseUrl: process.env.NONKYC_BASE_URL } : {}),
+        apiKey: s.apiKey,
+        apiSecret: s.apiSecret,
+        ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}),
+      });
+    }
     return new NeoxaClient({
       baseUrl: BASE_URL(),
       apiKey: s.apiKey,
@@ -86,7 +96,7 @@ export class NeoxaService {
   private lastFloatCheckAt = 0;
 
   /** Push alerts (ntfy): float low (checked every 5 min, repeats at most daily) and repeated tick errors. */
-  private async checkAlerts(client: NeoxaClient, res: NeoxaTickResult): Promise<void> {
+  private async checkAlerts(client: ExchangeClient, res: NeoxaTickResult): Promise<void> {
     const cfg = this.store.getConfig();
     const topic = cfg.alertTopic ?? "";
     if (!topic) return;
@@ -173,7 +183,7 @@ export class NeoxaService {
     const state = this.store.getState();
     const configured = hasNeoxaSecrets(this.dbPath);
     const c = this.client();
-    let ticker: Awaited<ReturnType<NeoxaClient["getTicker"]>> | null = null;
+    let ticker: Awaited<ReturnType<ExchangeClient["getTicker"]>> | null = null;
     let balances: Record<string, NeoxaBalance> | null = null;
     let error: string | null = null;
     try {

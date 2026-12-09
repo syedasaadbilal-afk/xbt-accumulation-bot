@@ -1,8 +1,8 @@
 # XBT Accumulation Bot
 
-Standalone StartOS service that accumulates XBT (Bitcoin BLAKE2b) with BTC on Neoxa Exchange.
+Standalone StartOS service that accumulates XBT (Bitcoin BLAKE2b) with BTC on NonKYC (XBT/BTC) or Neoxa Exchange (closing).
 
-- Buy rule: up to three price tiers; each unlocks a share of the budget once the best ask is at or below its price.
-- Execution: one post-only (maker) limit order of a fixed XBT size at a time; the next is placed only after the previous one fills.
-- Funds: you deposit BTC and withdraw XBT yourself (Neoxa's API has no deposit/withdraw endpoints).
+- Buy rule: drawdown DCA against a moving average (or up to three fixed price tiers).
+- Execution: one post-only (maker) limit order at a time; the next is placed only after the previous one fills. On NonKYC the bot re-reads the book and refuses any bid that would cross the best ask.
+- Funds: you deposit BTC and withdraw XBT yourself (neither exchange API is used for that).
 - Safe by default: disabled, dry-run mode, zero budget.

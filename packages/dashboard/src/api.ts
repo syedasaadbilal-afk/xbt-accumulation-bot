@@ -102,6 +102,7 @@ export const saveNeoxaConfig = (cfg: {
   chunkUnit: "XBT" | "BTC";
   chunkBtc: number;
   postOnly: boolean;
+  pair: string;
   tiers: NeoxaTierDto[];
   strategy: "DCA" | "TIERS";
   dca: DcaConfigDto;

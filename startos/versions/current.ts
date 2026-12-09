@@ -1,9 +1,9 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 export const current = VersionInfo.of({
-  version: '0.1.8:0',
+  version: '0.1.9:0',
   releaseNotes: {
     en_US:
-      'When the price moves up into a shallower band, buying now stays blocked until the deeper band interval that already bought has ended. Moving down into a deeper band still buys right away.',
+      'New: trade on NonKYC (pair XBT/BTC) now that Neoxa Exchange is closing. Pick the exchange in the dashboard; use a NonKYC API key with trade permission. Start in DRY_RUN and with small chunks: the NonKYC book is thin. Neoxa (BTCB2_BTC) still works while it stays open.',
   },
   migrations: { up: async ({ effects }) => {}, down: IMPOSSIBLE },
 })
