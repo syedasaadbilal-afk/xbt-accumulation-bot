@@ -163,7 +163,7 @@ export function XbtTab() {
     <div className="space-y-6 p-6">
       {status.configured && status.float.low && (
         <div className="bg-amber-950/60 border border-amber-700 rounded-lg p-4 text-sm text-amber-200">
-          <strong>Float low:</strong> only {fmtBtc(status.float.availableBtc)} BTC is available on Neoxa (warning level {status.float.warnBelowBtc} BTC). Deposit the
+          <strong>Float low:</strong> only {fmtBtc(status.float.availableBtc)} BTC is available on the exchange (warning level {status.float.warnBelowBtc} BTC). Deposit the
           next tranche of BTC on the Neoxa website so the bot can keep buying.
           {status.float.budgetRemainingBtc > 0
             ? ` Budget still to deploy: ${status.float.budgetRemainingBtc.toFixed(4)} BTC.`
@@ -173,8 +173,8 @@ export function XbtTab() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="XBT/BTC last" value={t ? t.lastPrice.toFixed(8) : "-"} />
         <Stat label="Best bid / ask" value={t ? `${t.bestBid.toFixed(8)} / ${t.bestAsk.toFixed(8)}` : "-"} />
-        <Stat label="BTC on Neoxa (available)" value={fmtBtc(status.balances?.BTC?.available)} />
-        <Stat label="XBT on Neoxa" value={status.balances?.XBT ? status.balances.XBT.total.toFixed(4) : "-"} />
+        <Stat label="BTC on exchange (available)" value={fmtBtc(status.balances?.BTC?.available)} />
+        <Stat label="XBT on exchange" value={status.balances?.XBT ? status.balances.XBT.total.toFixed(4) : "-"} />
         <Stat label="Spent so far (BTC)" value={fmtBtc(status.state.spentBtc)} />
         <Stat label="Bought so far (XBT)" value={status.state.boughtXbt.toFixed(4)} />
         <Stat

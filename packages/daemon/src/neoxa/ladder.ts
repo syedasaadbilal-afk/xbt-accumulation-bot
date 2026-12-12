@@ -294,8 +294,12 @@ export async function runLadderTick(params: {
 
     const committed = ls.orders.reduce((a, o) => a + o.price * o.qty, 0);
     const free = Math.max(0, (ls.potLadder ?? 0) - ls.ladderSpentBtc - committed);
-    const perLevel = free / missing.length;
+    // The exchange balance is shared with the DCA: the ladder may only use its own share of what is actually free,
+    // and splits that evenly across the missing levels (so a short float never starves just the deepest level).
+    const share = lc.dcaSharePct / 100;
     let btcAvail = (balances["BTC"]?.available ?? 0) * 0.998;
+    const usable = Math.min(free, btcAvail * (1 - share));
+    const perLevel = usable / missing.length;
     const newOrders: LadderOrder[] = [];
     const notes: string[] = [];
     for (const level of missing) {

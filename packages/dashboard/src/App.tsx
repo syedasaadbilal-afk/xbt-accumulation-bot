@@ -15,7 +15,7 @@ export default function App() {
           🪙
         </span>
         <span className="font-semibold text-slate-100 tracking-wide">XBT Accumulation Bot</span>
-        <span className="text-xs text-slate-500 ml-2">Neoxa Exchange · XBT/BTC</span>
+        <span className="text-xs text-slate-500 ml-2">XBT accumulation · NonKYC / Neoxa</span>
         <div className="ml-6 flex gap-1">
           <button className={tabCls("dca")} onClick={() => setTab("dca")}>
             Accumulation

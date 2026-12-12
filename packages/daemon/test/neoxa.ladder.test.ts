@@ -109,6 +109,16 @@ describe("ladder tick", () => {
     expect([...f.orders.values()].every((o) => !o.active)).toBe(true);
   });
 
+  it("with a short float, splits the ladder's share of the free BTC evenly and leaves the DCA its share", async () => {
+    const f = fake(0.01, 0.0101, 0.1); // only 0.1 BTC on the exchange, budget says 1
+    await runLadderTick({ client: f.client, store, ladder, now: 1000 });
+    expect(f.placed).toHaveLength(3);
+    const spend = f.placed.map((p) => p.price * p.quantity);
+    const total = spend.reduce((a, b) => a + b, 0);
+    expect(total).toBeCloseTo(0.1 * 0.998 * 0.4, 3); // ladder takes 40% of the free BTC
+    for (const x of spend) expect(x).toBeCloseTo(total / 3, 3); // equal thirds, deepest level not starved
+  });
+
   it("resets at the 4h candle close: cancels, re-anchors, re-places; no reset inside the same bar", async () => {
     const f = fake(0.01, 0.0101, 5);
     const H = 3600_000;
