@@ -104,10 +104,12 @@ export async function runNeoxaTick(params: {
   client: NeoxaClient;
   store: NeoxaStore;
   now?: number;
+  /** When the wick ladder is on, the DCA planner only sees its own pot as the budget. */
+  budgetOverrideBtc?: number;
 }): Promise<NeoxaTickResult> {
   const { client, store } = params;
   const now = params.now ?? Date.now();
-  const cfg = store.getConfig();
+  const cfg = params.budgetOverrideBtc !== undefined ? { ...store.getConfig(), budgetBtc: params.budgetOverrideBtc } : store.getConfig();
   const runMode = cfg.mode;
   const isDca = (cfg.strategy ?? "DCA") !== "TIERS";
   let state = store.getState();

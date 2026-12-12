@@ -9,6 +9,7 @@ import {
   type BotMode,
   type NeoxaStatus,
 } from "../api.js";
+import { LadderCard } from "./LadderCard.js";
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -464,7 +465,7 @@ export function XbtTab() {
           </Card>
           )}
 
-          <Card title="Neoxa API key (read + trade only)">
+          <Card title="Exchange API key (read + trade only)">
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <span className={`inline-block w-2 h-2 rounded-full ${status.configured ? "bg-emerald-400" : "bg-slate-600"}`} />
@@ -483,6 +484,8 @@ export function XbtTab() {
           </Card>
         </div>
       </div>
+
+      {status && <LadderCard status={status} onSaved={() => void reload()} />}
 
       <Card title="Recent orders">
         <table className="w-full text-sm">

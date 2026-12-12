@@ -5,6 +5,7 @@ import { NonkycClient } from "./nonkycClient.js";
 import { evaluateAlerts, sendNtfy } from "./alerts.js";
 import { runNeoxaTick, type NeoxaTickResult } from "./bot.js";
 import { NeoxaStore } from "./store.js";
+import { LadderStore, dcaBudget, runLadderTick, syncPots, type LadderTickResult } from "./ladder.js";
 import { LarssonStore, larssonStatus, larssonTick } from "./larssonService.js";
 import { DEFAULT_DCA, bandIntervalHours, maFromCandles, planDca, planNextChunk, sortBands, sortTiers, windowIndex } from "./strategy.js";
 
@@ -14,6 +15,8 @@ const BASE_URL = () => process.env.NEOXA_BASE_URL ?? "https://neoxa.exchange";
 export class NeoxaService {
   readonly store: NeoxaStore;
   readonly larsson: LarssonStore;
+  readonly ladder: LadderStore;
+  lastLadderResult: LadderTickResult | null = null;
   lastResult: NeoxaTickResult | null = null;
   lastTickAt: number | null = null;
   private running = false;
@@ -25,6 +28,7 @@ export class NeoxaService {
   ) {
     this.store = new NeoxaStore(db);
     this.larsson = new LarssonStore(db);
+    this.ladder = new LadderStore(db);
   }
 
   /** A pair written "XBT/BTC" trades on NonKYC; the old "BTCB2_BTC" form trades on Neoxa (which is closing). The same API key fields hold whichever exchange's key. */
@@ -73,15 +77,30 @@ export class NeoxaService {
     }
     const cfg = this.store.getConfig();
     const state = this.store.getState();
+    const lc = this.ladder.getConfig();
+    let ls = this.ladder.getState();
     // Nothing to do and nothing open: skip all network calls.
-    if (!cfg.enabled && !state.openOrderId) {
+    if (!cfg.enabled && !state.openOrderId && ls.orders.length === 0) {
       this.lastResult = { action: "disabled", detail: "bot is disabled" };
       return;
     }
     this.running = true;
     try {
       const client = this.client();
-      const res = await runNeoxaTick({ client, store: this.store });
+      // Ladder on: split the budget into pots BEFORE the DCA tick so DCA never sees the ladder's share.
+      let budgetOverrideBtc: number | undefined;
+      if (lc.enabled) {
+        const synced = syncPots({ cfg, ladderCfg: lc, ls, dcaSpentBtc: state.spentBtc });
+        if (synced !== ls) {
+          ls = synced;
+          this.ladder.setState(ls);
+        }
+        budgetOverrideBtc = dcaBudget(cfg, lc, ls);
+      }
+      const res = await runNeoxaTick({ client, store: this.store, ...(budgetOverrideBtc !== undefined ? { budgetOverrideBtc } : {}) });
+      const lr = await runLadderTick({ client, store: this.store, ladder: this.ladder });
+      this.lastLadderResult = lr;
+      if (lr.action !== "waiting" && lr.action !== "idle" && lr.action !== "off") console.log(`[ladder] ${lr.action}: ${lr.detail}`);
       this.lastResult = res;
       this.lastTickAt = Date.now();
       this.consecutiveErrors = res.action === "error" ? this.consecutiveErrors + 1 : 0;
@@ -256,7 +275,24 @@ export class NeoxaService {
       /** Budget the bot may still deploy, for context next to the float. */
       budgetRemainingBtc: Math.max(0, cfg.budgetBtc - state.spentBtc),
     };
+    const lc = this.ladder.getConfig();
+    const ls = this.ladder.getState();
+    const ladder = {
+      config: lc,
+      potDcaBtc: ls.potDca,
+      potLadderBtc: ls.potLadder,
+      dcaRemainingBtc: ls.potDca === null ? null : Math.max(0, ls.potDca - state.spentBtc),
+      ladderRemainingBtc: ls.potLadder === null ? null : Math.max(0, ls.potLadder - ls.ladderSpentBtc),
+      spentBtc: ls.ladderSpentBtc,
+      boughtXbt: ls.ladderBoughtXbt,
+      refPrice: ls.refPrice,
+      orders: ls.orders,
+      rebalancePending: ls.rebalancePending,
+      lastRebalanceAt: ls.lastRebalanceAt,
+      lastResult: this.lastLadderResult,
+    };
     return {
+      ladder,
       float,
       dca,
       configured,

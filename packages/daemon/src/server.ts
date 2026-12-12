@@ -180,8 +180,32 @@ export async function createServer(opts: CreateServerOptions) {
     if (b.resetCounters) {
       const st = neoxa.store.getState();
       neoxa.store.setState({ ...st, spentBtc: 0, boughtXbt: 0, bandSpent: {}, windows: {} });
+      const ls = neoxa.ladder.getState();
+      neoxa.ladder.setState({ ...ls, potDca: null, potLadder: null, ladderSpentBtc: 0, ladderBoughtXbt: 0, rebalancePending: false, lastRebalanceAt: null });
     }
     console.log(`[xbt] config changed via dashboard (enabled=${b.enabled}, mode=${b.mode}, budget=${b.budgetBtc} BTC).`);
+    return { ok: true };
+  });
+
+  fastify.put("/api/ladder-config", async (req, reply) => {
+    const b = req.body as { enabled?: boolean; dcaSharePct?: number; levelsPct?: number[]; resetHours?: number } | undefined;
+    const okNum = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+    if (
+      typeof b?.enabled !== "boolean" ||
+      !okNum(b.dcaSharePct) || b.dcaSharePct < 0 || b.dcaSharePct > 100 ||
+      !Array.isArray(b.levelsPct) || b.levelsPct.length < 1 || b.levelsPct.length > 5 || b.levelsPct.some((x) => !okNum(x) || x <= 0 || x >= 50) ||
+      ![1, 4, 24].includes(b.resetHours as number)
+    ) {
+      reply.code(400);
+      return { error: "need enabled, dcaSharePct 0-100, 1-5 levelsPct each between 0 and 50, resetHours 1, 4 or 24" };
+    }
+    const prev = neoxa.ladder.getConfig();
+    if (prev.enabled && !b.enabled && neoxa.ladder.getState().orders.length === 0) {
+      // Turning the ladder off hands the budget back to DCA: forget the pots so DCA sees the whole budget again.
+      neoxa.ladder.setState({ ...neoxa.ladder.getState(), potDca: null, potLadder: null });
+    }
+    neoxa.ladder.setConfig({ enabled: b.enabled, dcaSharePct: b.dcaSharePct, levelsPct: [...b.levelsPct].sort((x, y) => x - y), resetHours: b.resetHours as number });
+    console.log(`[xbt] ladder config changed (enabled=${b.enabled}, dca share ${b.dcaSharePct}%, levels ${b.levelsPct.join("/")}%).`);
     return { ok: true };
   });
 

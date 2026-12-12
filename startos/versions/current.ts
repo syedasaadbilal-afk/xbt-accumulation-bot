@@ -1,9 +1,9 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 export const current = VersionInfo.of({
-  version: '0.1.9:0',
+  version: '0.1.10:0',
   releaseNotes: {
     en_US:
-      'New: trade on NonKYC (pair XBT/BTC) now that Neoxa Exchange is closing. Pick the exchange in the dashboard; use a NonKYC API key with trade permission. Start in DRY_RUN and with small chunks: the NonKYC book is thin. Neoxa (BTCB2_BTC) still works while it stays open.',
+      'New: optional wick ladder. A second pot (default 40% of the unspent budget) rests post-only bids 2%, 3.5% and 5% below the last closed candle to catch wicks, and resets at every 4h candle close (1h or 1d selectable); the DCA keeps the other 60%. Deposits split the same way, and when the DCA pot runs out the ladder money is resplit (one way, ladder to DCA only). Off by default; follows DRY_RUN / LIVE. Labels now say "exchange" instead of Neoxa.',
   },
   migrations: { up: async ({ effects }) => {}, down: IMPOSSIBLE },
 })
