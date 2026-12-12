@@ -134,7 +134,10 @@ export class NonkycClient {
 
   private mapOrder(o: Json, fallbackPair = ""): NeoxaOrder {
     const quantity = num(o["quantity"]);
-    const filled = num(o["executedQuantity"] ?? o["filledQuantity"] ?? o["quantityFilled"]);
+    const status = String(o["status"] ?? "").toLowerCase();
+    let filled = num(o["executedQuantity"] ?? o["filledQuantity"] ?? o["quantityFilled"]);
+    // A finished "filled" order that reports no executed quantity was filled in full: never book it as zero.
+    if (status === "filled" && filled <= 0) filled = quantity;
     return {
       order_id: String(o["id"] ?? o["_id"] ?? o["orderId"] ?? ""),
       pair: String(o["symbol"] ?? fallbackPair),
@@ -143,7 +146,7 @@ export class NonkycClient {
       quantity,
       quantity_filled: filled,
       quantity_remaining: Math.max(0, quantity - filled),
-      status: String(o["status"] ?? "").toLowerCase(),
+      status,
     };
   }
 
