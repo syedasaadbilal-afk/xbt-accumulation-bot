@@ -52,6 +52,7 @@ export interface NeoxaStatus {
     mode: BotMode;
     pair: string;
     budgetBtc: number;
+    budgetFromWallet?: boolean;
     chunkXbt: number;
     chunkUnit: "XBT" | "BTC";
     chunkBtc: number;
@@ -64,6 +65,7 @@ export interface NeoxaStatus {
   tiers: Array<{ index: number; price: number; pct: number; cumulativeBtc: number; active: boolean }>;
   nextTier: number | null;
   ladder?: {
+    effectiveBudgetBtc?: number | null;
     config: { enabled: boolean; dcaSharePct: number; levelsPct: number[]; resetHours: number };
     potDcaBtc: number | null;
     potLadderBtc: number | null;
@@ -112,6 +114,7 @@ export const saveNeoxaConfig = (cfg: {
   enabled: boolean;
   mode: BotMode;
   budgetBtc: number;
+  budgetFromWallet: boolean;
   chunkXbt: number;
   chunkUnit: "XBT" | "BTC";
   chunkBtc: number;

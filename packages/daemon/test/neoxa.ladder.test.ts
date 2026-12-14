@@ -83,6 +83,19 @@ describe("ladder tick", () => {
     expect(f.placed).toHaveLength(3);
   });
 
+  it("wallet mode: an effective budget overrides the stale configured budget and sizes the ladder pot", async () => {
+    const f = fake(0.01, 0.0101, 5);
+    store.setConfig({ ...store.getConfig(), budgetBtc: 0.12, budgetFromWallet: true });
+    // wallet says 0.119 BTC unspent -> ladder pot 40% = 0.0476
+    await runLadderTick({ client: f.client, store, ladder, now: 1000, budgetBtc: 0.119 });
+    expect(ladder.getState().potLadder).toBeCloseTo(0.0476, 6);
+    const total = f.placed.reduce((s, p) => s + p.price * p.quantity, 0);
+    expect(total).toBeCloseTo(0.0476, 3);
+    // a deposit of 0.1 raises the pots 60/40
+    await runLadderTick({ client: f.client, store, ladder, now: 2000, budgetBtc: 0.219 });
+    expect(ladder.getState().potLadder).toBeCloseTo(0.0876, 6);
+  });
+
   it("books a fill; the other two bids already hold the rest of the pot, so nothing is re-placed", async () => {
     const f = fake(0.01, 0.0101, 5);
     await runLadderTick({ client: f.client, store, ladder, now: 1000 });

@@ -56,6 +56,7 @@ export function XbtTab() {
   const [chunkUnit, setChunkUnit] = useState<"XBT" | "BTC">("XBT");
   const [chunkBtc, setChunkBtc] = useState("0.002");
   const [reset, setReset] = useState(false);
+  const [fromWallet, setFromWallet] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState<string | undefined>(undefined);
   const [apiKey, setApiKey] = useState("");
@@ -69,6 +70,7 @@ export function XbtTab() {
       setEnabled(s.config.enabled);
       setMode(s.config.mode);
       setBudget(String(s.config.budgetBtc));
+      setFromWallet(s.config.budgetFromWallet ?? false);
       setChunk(String(s.config.chunkXbt));
       setChunkUnit(s.config.chunkUnit ?? "XBT");
       setChunkBtc(String(s.config.chunkBtc ?? 0.002));
@@ -129,6 +131,7 @@ export function XbtTab() {
       enabled,
       mode,
       budgetBtc: Number(budget),
+      budgetFromWallet: fromWallet,
       chunkXbt: Number(chunk) > 0 ? Number(chunk) : 0.25,
       chunkUnit,
       chunkBtc: Number(chunkBtc),
@@ -229,9 +232,16 @@ export function XbtTab() {
               <input type="checkbox" checked={mode === "LIVE"} disabled={!loaded} onChange={(e) => setMode(e.target.checked ? "LIVE" : "DRY_RUN")} />
               Live trading (off = dry run: only reports what it would place)
             </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={fromWallet} disabled={!loaded} onChange={(e) => setFromWallet(e.target.checked)} />
+              Budget follows the wallet (deposits add to it, withdrawals remove from it)
+            </label>
             <div className="flex items-center gap-2">
               <span className="w-44">Budget (BTC to deploy)</span>
-              <input className={`${inputCls} w-36`} type="number" step="0.001" min="0" value={budget} onChange={(e) => setBudget(e.target.value)} />
+              <input className={`${inputCls} w-36`} type="number" step="0.001" min="0" value={budget} disabled={fromWallet} onChange={(e) => setBudget(e.target.value)} />
+              {fromWallet && status?.ladder?.effectiveBudgetBtc != null ? (
+                <span className="text-xs text-slate-400">now {status.ladder.effectiveBudgetBtc.toFixed(5)} BTC (spent + on exchange)</span>
+              ) : null}
             </div>
             <div className="flex items-center gap-2">
               <span className="w-44">Warn when BTC float below</span>

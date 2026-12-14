@@ -196,10 +196,12 @@ export async function runLadderTick(params: {
   store: NeoxaStore;
   ladder: LadderStore;
   now?: number;
+  /** Effective budget (wallet mode); defaults to the configured budget. */
+  budgetBtc?: number;
 }): Promise<LadderTickResult> {
   const { client, store, ladder } = params;
   const now = params.now ?? Date.now();
-  const cfg = store.getConfig();
+  const cfg = params.budgetBtc !== undefined ? { ...store.getConfig(), budgetBtc: params.budgetBtc } : store.getConfig();
   const lc = ladder.getConfig();
   let ls = ladder.getState();
 

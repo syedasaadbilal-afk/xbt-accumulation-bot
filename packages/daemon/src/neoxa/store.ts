@@ -19,6 +19,8 @@ export interface NeoxaConfig {
   pair: string;
   /** Total BTC the bot may spend on XBT (the "float" you deposited). */
   budgetBtc: number;
+  /** When true, the budget is derived from the exchange wallet (spent + BTC on the exchange) instead of budgetBtc. */
+  budgetFromWallet?: boolean;
   chunkXbt: number;
   /** Order size unit: XBT = fixed quantity per chunk (chunkXbt); BTC = fixed BTC spend per chunk (chunkBtc), so more XBT is bought at lower prices. */
   chunkUnit?: "XBT" | "BTC";
@@ -78,7 +80,7 @@ export class NeoxaStore {
 
   getConfig(): NeoxaConfig {
     const row = this.db.prepare("SELECT * FROM neoxa_config WHERE id = 1").get() as
-      | { enabled: number; mode: string; pair: string; budget_btc: number; chunk_xbt: number; post_only: number; tiers_json: string; strategy: string; dca_json: string; float_warn_btc: number; alert_topic: string; chunk_unit: string; chunk_btc: number }
+      | { enabled: number; mode: string; pair: string; budget_btc: number; chunk_xbt: number; post_only: number; tiers_json: string; strategy: string; dca_json: string; float_warn_btc: number; alert_topic: string; chunk_unit: string; chunk_btc: number; budget_from_wallet?: number }
       | undefined;
     if (!row) {
       return {
@@ -110,6 +112,7 @@ export class NeoxaStore {
       mode: row.mode === "LIVE" ? "LIVE" : "DRY_RUN",
       pair: row.pair,
       budgetBtc: row.budget_btc,
+      budgetFromWallet: row.budget_from_wallet === 1,
       chunkXbt: row.chunk_xbt,
       chunkUnit: row.chunk_unit === "BTC" ? "BTC" : "XBT",
       chunkBtc: row.chunk_btc > 0 ? row.chunk_btc : 0.002,
@@ -121,12 +124,12 @@ export class NeoxaStore {
   setConfig(c: NeoxaConfig): void {
     this.db
       .prepare(
-        `INSERT INTO neoxa_config (id, enabled, mode, pair, budget_btc, chunk_xbt, post_only, tiers_json, strategy, dca_json, float_warn_btc, alert_topic, chunk_unit, chunk_btc, updated_at)
-         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO neoxa_config (id, enabled, mode, pair, budget_btc, chunk_xbt, post_only, tiers_json, strategy, dca_json, float_warn_btc, alert_topic, chunk_unit, chunk_btc, budget_from_wallet, updated_at)
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, mode = excluded.mode, pair = excluded.pair, budget_btc = excluded.budget_btc,
            chunk_xbt = excluded.chunk_xbt, post_only = excluded.post_only, tiers_json = excluded.tiers_json,
            strategy = excluded.strategy, dca_json = excluded.dca_json, float_warn_btc = excluded.float_warn_btc,
-           alert_topic = excluded.alert_topic, chunk_unit = excluded.chunk_unit, chunk_btc = excluded.chunk_btc, updated_at = excluded.updated_at`
+           alert_topic = excluded.alert_topic, chunk_unit = excluded.chunk_unit, chunk_btc = excluded.chunk_btc, budget_from_wallet = excluded.budget_from_wallet, updated_at = excluded.updated_at`
       )
       .run(
         c.enabled ? 1 : 0,
@@ -142,6 +145,7 @@ export class NeoxaStore {
         c.alertTopic ?? "",
         c.chunkUnit ?? "XBT",
         c.chunkBtc ?? 0.002,
+        c.budgetFromWallet ? 1 : 0,
         Date.now()
       );
   }

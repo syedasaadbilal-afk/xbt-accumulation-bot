@@ -55,6 +55,7 @@ export async function createServer(opts: CreateServerOptions) {
           enabled?: boolean;
           mode?: string;
           budgetBtc?: number;
+          budgetFromWallet?: boolean;
           chunkXbt?: number;
           chunkUnit?: string;
           chunkBtc?: number;
@@ -171,6 +172,7 @@ export async function createServer(opts: CreateServerOptions) {
       mode: b.mode,
       pair,
       budgetBtc: b.budgetBtc,
+      budgetFromWallet: typeof b.budgetFromWallet === "boolean" ? b.budgetFromWallet : (current.budgetFromWallet ?? false),
       chunkXbt: b.chunkXbt,
       chunkUnit,
       chunkBtc,

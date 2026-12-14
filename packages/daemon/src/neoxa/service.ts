@@ -89,16 +89,33 @@ export class NeoxaService {
       const client = this.client();
       // Ladder on: split the budget into pots BEFORE the DCA tick so DCA never sees the ladder's share.
       let budgetOverrideBtc: number | undefined;
+      let effBudget: number | undefined;
+      if (cfg.budgetFromWallet) {
+        // Wallet mode: budget = already spent + BTC on the exchange. On a balance error skip the tick (never use a stale budget).
+        try {
+          const bal = await client.getBalances();
+          effBudget = state.spentBtc + ls.ladderSpentBtc + (bal["BTC"]?.total ?? 0);
+        } catch (err) {
+          this.lastResult = { action: "error", detail: `wallet balance unavailable: ${err instanceof Error ? err.message : String(err)}` };
+          this.lastTickAt = Date.now();
+          this.consecutiveErrors += 1;
+          return;
+        }
+        this.effectiveBudgetBtc = effBudget;
+        budgetOverrideBtc = effBudget;
+      } else {
+        this.effectiveBudgetBtc = null;
+      }
       if (lc.enabled) {
-        const synced = syncPots({ cfg, ladderCfg: lc, ls, dcaSpentBtc: state.spentBtc });
+        const synced = syncPots({ cfg: effBudget !== undefined ? { ...cfg, budgetBtc: effBudget } : cfg, ladderCfg: lc, ls, dcaSpentBtc: state.spentBtc });
         if (synced !== ls) {
           ls = synced;
           this.ladder.setState(ls);
         }
-        budgetOverrideBtc = dcaBudget(cfg, lc, ls);
+        budgetOverrideBtc = dcaBudget(effBudget !== undefined ? { ...cfg, budgetBtc: effBudget } : cfg, lc, ls);
       }
       const res = await runNeoxaTick({ client, store: this.store, ...(budgetOverrideBtc !== undefined ? { budgetOverrideBtc } : {}) });
-      const lr = await runLadderTick({ client, store: this.store, ladder: this.ladder });
+      const lr = await runLadderTick({ client, store: this.store, ladder: this.ladder, ...(effBudget !== undefined ? { budgetBtc: effBudget } : {}) });
       this.lastLadderResult = lr;
       if (lr.action !== "waiting" && lr.action !== "idle" && lr.action !== "off") console.log(`[ladder] ${lr.action}: ${lr.detail}`);
       this.lastResult = res;
@@ -112,6 +129,8 @@ export class NeoxaService {
   }
 
   private consecutiveErrors = 0;
+  /** Wallet-derived budget from the last tick (null when wallet mode is off). */
+  private effectiveBudgetBtc: number | null = null;
   private lastFloatCheckAt = 0;
 
   /** Push alerts (ntfy): float low (checked every 5 min, repeats at most daily) and repeated tick errors. */
@@ -278,6 +297,7 @@ export class NeoxaService {
     const lc = this.ladder.getConfig();
     const ls = this.ladder.getState();
     const ladder = {
+      effectiveBudgetBtc: this.effectiveBudgetBtc,
       config: lc,
       potDcaBtc: ls.potDca,
       potLadderBtc: ls.potLadder,
