@@ -1,6 +1,7 @@
 import type { DatabaseSyncLike } from "../db/types.js";
 import type { ExchangeClient } from "./client.js";
 import type { NeoxaConfig, NeoxaStore } from "./store.js";
+import { DEFAULT_WALL, priceAboveWall } from "./walls.js";
 
 /**
  * Wick ladder: a second pot (default 40% of the unspent budget) that rests
@@ -21,6 +22,12 @@ export interface LadderConfig {
   levelsPct: number[];
   /** The ladder resets at every candle close of this size: unfilled bids are cancelled and re-placed from the last closed candle's close. 1, 4 or 24 hours. */
   resetHours: number;
+  /** Rest one tick above a real bid wall (DCA bid and each ladder level) instead of at a fixed distance / the best bid. */
+  joinWall?: boolean;
+  /** Minimum size (XBT) of a bid to count as a wall. */
+  wallMinXbt?: number;
+  /** How far below the best bid (percent) the DCA bid may sit to join a wall. */
+  wallMaxDistPct?: number;
 }
 
 export interface LadderOrder {
@@ -87,6 +94,9 @@ export class LadderStore {
         dcaSharePct: typeof p.dcaSharePct === "number" && p.dcaSharePct >= 0 && p.dcaSharePct <= 100 ? p.dcaSharePct : DEFAULT_LADDER_CONFIG.dcaSharePct,
         levelsPct: levels.length > 0 ? levels : [...DEFAULT_LADDER_CONFIG.levelsPct],
         resetHours: p.resetHours === 1 || p.resetHours === 4 || p.resetHours === 24 ? p.resetHours : DEFAULT_LADDER_CONFIG.resetHours,
+        joinWall: p.joinWall === true,
+        wallMinXbt: typeof p.wallMinXbt === "number" && p.wallMinXbt > 0 ? p.wallMinXbt : DEFAULT_WALL.minXbt,
+        wallMaxDistPct: typeof p.wallMaxDistPct === "number" && p.wallMaxDistPct > 0 && p.wallMaxDistPct <= 10 ? p.wallMaxDistPct : DEFAULT_WALL.maxDistPct,
       };
     } catch {
       return { ...DEFAULT_LADDER_CONFIG, levelsPct: [...DEFAULT_LADDER_CONFIG.levelsPct] };
@@ -251,7 +261,7 @@ export async function runLadderTick(params: {
       ladder.setState(ls);
     }
 
-    const [pairInfo, book, balances] = await Promise.all([client.getPairInfo(cfg.pair), client.getOrderBook(cfg.pair, 10), client.getBalances()]);
+    const [pairInfo, book, balances] = await Promise.all([client.getPairInfo(cfg.pair), client.getOrderBook(cfg.pair, lc.joinWall ? 40 : 10), client.getBalances()]);
     if (pairInfo.tradingPaused) return { action: "idle", detail: "trading paused on this pair" };
     const bestBid = book.bids[0]?.price ?? 0;
     const bestAsk = book.asks[0]?.price ?? 0;
@@ -307,6 +317,20 @@ export async function runLadderTick(params: {
     for (const level of missing) {
       let price = floorTo(ref * (1 - (lc.levelsPct[level] as number) / 100), pairInfo.pricePrecision);
       if (price >= bestAsk) price = floorTo(bestAsk * 0.999, pairInfo.pricePrecision);
+      if (lc.joinWall) {
+        // Snap to one tick above the wall nearest this level (within 0.5% of its target), never above the best bid.
+        const w = priceAboveWall({
+          bids: book.bids,
+          minXbt: lc.wallMinXbt ?? DEFAULT_WALL.minXbt,
+          lo: price * 0.995,
+          hi: price * 1.005,
+          tick: 10 ** -pairInfo.pricePrecision,
+          cap: Math.min(bestBid, bestAsk * 0.999),
+          prefer: "near",
+          target: price,
+        });
+        if (w !== null && w > 0) price = floorTo(w, pairInfo.pricePrecision);
+      }
       if (price <= 0) continue;
       const btc = Math.min(perLevel, btcAvail);
       let qty = floorTo(btc / price, pairInfo.quantityPrecision);

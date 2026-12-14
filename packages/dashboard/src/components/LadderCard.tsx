@@ -12,6 +12,9 @@ export function LadderCard({ status, onSaved }: { status: NeoxaStatus; onSaved: 
   const [share, setShare] = useState("60");
   const [levels, setLevels] = useState("2, 3.5, 5");
   const [reset, setReset] = useState("4");
+  const [joinWall, setJoinWall] = useState(false);
+  const [wallMin, setWallMin] = useState("0.1");
+  const [wallDist, setWallDist] = useState("1");
   const [note, setNote] = useState<string | undefined>(undefined);
   const [loaded, setLoaded] = useState(false);
 
@@ -21,6 +24,9 @@ export function LadderCard({ status, onSaved }: { status: NeoxaStatus; onSaved: 
     setShare(String(l.config.dcaSharePct));
     setLevels(l.config.levelsPct.join(", "));
     setReset(String(l.config.resetHours));
+    setJoinWall(l.config.joinWall ?? false);
+    setWallMin(String(l.config.wallMinXbt ?? 0.1));
+    setWallDist(String(l.config.wallMaxDistPct ?? 1));
     setLoaded(true);
   }, [l, loaded]);
 
@@ -28,7 +34,7 @@ export function LadderCard({ status, onSaved }: { status: NeoxaStatus; onSaved: 
 
   async function save() {
     const lv = levels.split(",").map((x) => Number(x.trim())).filter((x) => x > 0);
-    const r = await saveLadderConfig({ enabled, dcaSharePct: Number(share), levelsPct: lv, resetHours: Number(reset) });
+    const r = await saveLadderConfig({ enabled, dcaSharePct: Number(share), levelsPct: lv, resetHours: Number(reset), joinWall, wallMinXbt: Number(wallMin) > 0 ? Number(wallMin) : 0.1, wallMaxDistPct: Number(wallDist) > 0 ? Number(wallDist) : 1 });
     setNote(r.ok ? "Saved." : r.error ?? "Save failed");
     if (r.ok) onSaved();
   }
@@ -60,6 +66,19 @@ export function LadderCard({ status, onSaved }: { status: NeoxaStatus; onSaved: 
             <option value="4">4h</option>
             <option value="24">1d</option>
           </select>
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={joinWall} onChange={(e) => setJoinWall(e.target.checked)} /> Join liquidity walls (rest one tick above a big bid instead of the best bid; applies to the DCA bid and each ladder level)
+      </label>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <label className="flex items-center gap-2">
+          <span>Wall = single bid of at least (XBT)</span>
+          <input className={`${inputCls} w-20`} value={wallMin} disabled={!joinWall} onChange={(e) => setWallMin(e.target.value)} />
+        </label>
+        <label className="flex items-center gap-2">
+          <span>DCA max distance below best bid %</span>
+          <input className={`${inputCls} w-16`} value={wallDist} disabled={!joinWall} onChange={(e) => setWallDist(e.target.value)} />
         </label>
       </div>
       <div className="flex items-center gap-3">

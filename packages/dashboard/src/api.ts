@@ -66,7 +66,7 @@ export interface NeoxaStatus {
   nextTier: number | null;
   ladder?: {
     effectiveBudgetBtc?: number | null;
-    config: { enabled: boolean; dcaSharePct: number; levelsPct: number[]; resetHours: number };
+    config: { enabled: boolean; dcaSharePct: number; levelsPct: number[]; resetHours: number; joinWall?: boolean; wallMinXbt?: number; wallMaxDistPct?: number };
     potDcaBtc: number | null;
     potLadderBtc: number | null;
     dcaRemainingBtc: number | null;
@@ -190,7 +190,7 @@ export async function fetchLarsson(): Promise<LarssonStatus | undefined> {
 }
 export const saveLarssonConfig = (enabled: boolean, paperSizeXbt: number) => sendJson("PUT", "/api/larsson-config", { enabled, paperSizeXbt });
 
-export const saveLadderConfig = (c: { enabled: boolean; dcaSharePct: number; levelsPct: number[]; resetHours: number }) => sendJson("PUT", "/api/ladder-config", c);
+export const saveLadderConfig = (c: { enabled: boolean; dcaSharePct: number; levelsPct: number[]; resetHours: number; joinWall: boolean; wallMinXbt: number; wallMaxDistPct: number }) => sendJson("PUT", "/api/ladder-config", c);
 
 export const neoxaCancelOpenOrder =() => sendJson("POST", "/api/cancel");
 export const neoxaRunNow = () => sendJson("POST", "/api/run-now");

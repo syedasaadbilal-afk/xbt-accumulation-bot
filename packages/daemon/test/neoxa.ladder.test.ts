@@ -83,6 +83,19 @@ describe("ladder tick", () => {
     expect(f.placed).toHaveLength(3);
   });
 
+  it("join-wall: ladder levels snap one tick above a big bid near their target, ignoring dust", async () => {
+    const f = fake(0.01, 0.0101, 5);
+    // wall of 0.5 XBT at 0.00979 (level 1 target 0.0098 is within 0.5%) plus dust at the best bid
+    (f.client as unknown as { getOrderBook: unknown }).getOrderBook = async () => ({
+      bids: [{ price: 0.01, quantity: 0.002 }, { price: 0.00995, quantity: 0.002 }, { price: 0.00979, quantity: 0.5 }],
+      asks: [{ price: 0.0101, quantity: 100 }],
+    });
+    ladder.setConfig({ ...DEFAULT_LADDER_CONFIG, enabled: true, joinWall: true });
+    await runLadderTick({ client: f.client, store, ladder, now: 1000 });
+    const prices = f.placed.map((p) => p.price);
+    expect(prices[0]).toBeCloseTo(0.00979001, 8); // 1e-8 tick above the wall
+  });
+
   it("wallet mode: an effective budget overrides the stale configured budget and sizes the ladder pot", async () => {
     const f = fake(0.01, 0.0101, 5);
     store.setConfig({ ...store.getConfig(), budgetBtc: 0.12, budgetFromWallet: true });

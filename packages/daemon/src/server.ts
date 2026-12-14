@@ -190,7 +190,7 @@ export async function createServer(opts: CreateServerOptions) {
   });
 
   fastify.put("/api/ladder-config", async (req, reply) => {
-    const b = req.body as { enabled?: boolean; dcaSharePct?: number; levelsPct?: number[]; resetHours?: number } | undefined;
+    const b = req.body as { enabled?: boolean; dcaSharePct?: number; levelsPct?: number[]; resetHours?: number; joinWall?: boolean; wallMinXbt?: number; wallMaxDistPct?: number } | undefined;
     const okNum = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
     if (
       typeof b?.enabled !== "boolean" ||
@@ -201,12 +201,19 @@ export async function createServer(opts: CreateServerOptions) {
       reply.code(400);
       return { error: "need enabled, dcaSharePct 0-100, 1-5 levelsPct each between 0 and 50, resetHours 1, 4 or 24" };
     }
+    if (
+      (b.wallMinXbt !== undefined && (!okNum(b.wallMinXbt) || b.wallMinXbt <= 0)) ||
+      (b.wallMaxDistPct !== undefined && (!okNum(b.wallMaxDistPct) || b.wallMaxDistPct <= 0 || b.wallMaxDistPct > 10))
+    ) {
+      reply.code(400);
+      return { error: "wall size must be above 0 and wall distance between 0 and 10 percent" };
+    }
     const prev = neoxa.ladder.getConfig();
     if (prev.enabled && !b.enabled && neoxa.ladder.getState().orders.length === 0) {
       // Turning the ladder off hands the budget back to DCA: forget the pots so DCA sees the whole budget again.
       neoxa.ladder.setState({ ...neoxa.ladder.getState(), potDca: null, potLadder: null });
     }
-    neoxa.ladder.setConfig({ enabled: b.enabled, dcaSharePct: b.dcaSharePct, levelsPct: [...b.levelsPct].sort((x, y) => x - y), resetHours: b.resetHours as number });
+    neoxa.ladder.setConfig({ enabled: b.enabled, dcaSharePct: b.dcaSharePct, levelsPct: [...b.levelsPct].sort((x, y) => x - y), resetHours: b.resetHours as number, joinWall: b.joinWall === true, wallMinXbt: b.wallMinXbt ?? prev.wallMinXbt ?? 0.1, wallMaxDistPct: b.wallMaxDistPct ?? prev.wallMaxDistPct ?? 1 });
     console.log(`[xbt] ladder config changed (enabled=${b.enabled}, dca share ${b.dcaSharePct}%, levels ${b.levelsPct.join("/")}%).`);
     return { ok: true };
   });

@@ -16,6 +16,7 @@ export interface NeoxaTickResult {
 
 const REPRICE_AFTER_MS = 60_000;
 const REPRICE_DRIFT = 0.005; // our bid is >0.5% below the best bid
+import { priceAboveWall, type WallParams } from "./walls.js";
 
 interface Plan {
   /** -1 = nothing may be bought now. */
@@ -106,6 +107,8 @@ export async function runNeoxaTick(params: {
   now?: number;
   /** When the wick ladder is on, the DCA planner only sees its own pot as the budget. */
   budgetOverrideBtc?: number;
+  /** Rest one tick above a real bid wall instead of at the best bid (see walls.ts). */
+  wall?: WallParams;
 }): Promise<NeoxaTickResult> {
   const { client, store } = params;
   const now = params.now ?? Date.now();
@@ -122,6 +125,8 @@ export async function runNeoxaTick(params: {
       const killed = !cfg.enabled;
       if (open) {
         const book = await client.getOrderBook(cfg.pair, 5);
+        // A wall-joined order legitimately rests below the best bid: widen the drift allowance so it is not repriced every minute.
+        const drift = params.wall ? Math.max(REPRICE_DRIFT, params.wall.maxDistPct / 100 + 0.003) : REPRICE_DRIFT;
         const bestBid = book.bids[0]?.price ?? 0;
         const bestAsk = book.asks[0]?.price ?? Infinity;
         const ma = isDca ? await referenceMa(client, cfg) : null;
@@ -131,7 +136,7 @@ export async function runNeoxaTick(params: {
           bestAsk > (state.openOrderPrice ?? 0) * 1.5 ||
           (now - (state.openOrderPlacedAt ?? now) > REPRICE_AFTER_MS &&
             bestBid > 0 &&
-            (state.openOrderPrice ?? 0) < bestBid * (1 - REPRICE_DRIFT));
+            (state.openOrderPrice ?? 0) < bestBid * (1 - drift));
         if (!killed && !stale) return { action: "waiting", detail: `order ${open.order_id} open at ${state.openOrderPrice}, ${open.quantity_filled}/${open.quantity} filled` };
         await client.cancelOrder(open.order_id);
         state = await settleOrder(client, store, state, cfg, open.order_id, "cancelled");
@@ -146,7 +151,7 @@ export async function runNeoxaTick(params: {
     // ---- plan the next chunk ----
     const [pairInfo, book, balances] = await Promise.all([
       client.getPairInfo(cfg.pair),
-      client.getOrderBook(cfg.pair, 10),
+      client.getOrderBook(cfg.pair, params.wall ? 40 : 10),
       client.getBalances(),
     ]);
     if (pairInfo.tradingPaused) return { action: "blocked", detail: "trading is paused on this pair" };
@@ -158,7 +163,7 @@ export async function runNeoxaTick(params: {
     const plan = makePlan({ cfg, state, bestAsk, ma, now });
     if (plan.index < 0) return { action: "idle", detail: plan.reason };
 
-    const price = chunkPrice({
+    let price = chunkPrice({
       postOnly: cfg.postOnly,
       priceCap: plan.priceCap,
       bestBid,
@@ -166,6 +171,18 @@ export async function runNeoxaTick(params: {
       ...(book.pool ? { pool: book.pool } : {}),
       pricePrecision: pairInfo.pricePrecision,
     });
+    if (params.wall && price > 0 && cfg.postOnly) {
+      const w = priceAboveWall({
+        bids: book.bids,
+        minXbt: params.wall.minXbt,
+        lo: bestBid * (1 - params.wall.maxDistPct / 100),
+        hi: bestBid,
+        tick: 10 ** -pairInfo.pricePrecision,
+        cap: price,
+        prefer: "high",
+      });
+      if (w !== null && w > 0) price = Math.min(price, w);
+    }
     if (price <= 0) return { action: "blocked", detail: "could not derive a valid buy price" };
 
     const qtyDigits = pairInfo.quantityPrecision;

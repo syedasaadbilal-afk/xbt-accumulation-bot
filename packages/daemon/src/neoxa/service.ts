@@ -114,7 +114,8 @@ export class NeoxaService {
         }
         budgetOverrideBtc = dcaBudget(effBudget !== undefined ? { ...cfg, budgetBtc: effBudget } : cfg, lc, ls);
       }
-      const res = await runNeoxaTick({ client, store: this.store, ...(budgetOverrideBtc !== undefined ? { budgetOverrideBtc } : {}) });
+      const wall = lc.joinWall ? { minXbt: lc.wallMinXbt ?? 0.1, maxDistPct: lc.wallMaxDistPct ?? 1 } : undefined;
+      const res = await runNeoxaTick({ client, store: this.store, ...(budgetOverrideBtc !== undefined ? { budgetOverrideBtc } : {}), ...(wall ? { wall } : {}) });
       const lr = await runLadderTick({ client, store: this.store, ladder: this.ladder, ...(effBudget !== undefined ? { budgetBtc: effBudget } : {}) });
       this.lastLadderResult = lr;
       if (lr.action !== "waiting" && lr.action !== "idle" && lr.action !== "off") console.log(`[ladder] ${lr.action}: ${lr.detail}`);
